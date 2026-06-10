@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -154,6 +155,29 @@ export class TaskService {
       task.assignedUserNo = changes.assignedUserNo;
     }
 
+    return this.taskRepo.save(task);
+  }
+
+  /**
+   * Assignee self-service: update only the workflow status of a task assigned
+   * to the actor. Authorization is by assignment, not project ownership.
+   */
+  async updateStatusByAssignee(
+    taskNo: string,
+    taskStatus: TaskStatus,
+    actor: Actor,
+  ): Promise<Task> {
+    const task = await this.taskRepo.findOne({
+      where: { taskNo, status: RowStatus.ACTIVE },
+    });
+    if (!task) {
+      throw new NotFoundException('Task not found');
+    }
+    if (task.assignedUserNo !== actor.userNo) {
+      throw new ForbiddenException('Task is not assigned to you');
+    }
+
+    task.taskStatus = taskStatus;
     return this.taskRepo.save(task);
   }
 

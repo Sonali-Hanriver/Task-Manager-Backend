@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
 import { Project } from '../project/entities/project.entity';
 import { ProjectService } from '../project/project.service';
+import { UpdateTaskStatusDto } from '../task/dto/update-task-status.dto';
 import { Task } from '../task/entities/task.entity';
 import { TaskService } from '../task/task.service';
 import { UpdateProfileDto } from '../user/dto/update-profile.dto';
@@ -42,6 +43,21 @@ export class MeController {
   async myTasks(@CurrentUser() user: AuthenticatedUser) {
     const tasks = await this.taskService.findAssignedTo(user.userNo);
     return tasks.map((t) => this.toTaskView(t));
+  }
+
+  @Patch('tasks/:taskNo/status')
+  @ApiOperation({ summary: 'Update the status of a task assigned to me' })
+  async updateMyTaskStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('taskNo') taskNo: string,
+    @Body() dto: UpdateTaskStatusDto,
+  ) {
+    const task = await this.taskService.updateStatusByAssignee(
+      taskNo,
+      dto.taskStatus,
+      user,
+    );
+    return this.toTaskView(task);
   }
 
   @Get('projects')
